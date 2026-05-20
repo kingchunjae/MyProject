@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>늘봄학교 현황관리 대시보드</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#122840;--navy2:#1a3a5c;--blue:#3b82f6;--blue-bg:#dbeafe;
+  --bg:#f0f4f8;--white:#fff;--text:#1e293b;--muted:#64748b;--border:#e2e8f0;
+  --green:#10b981;--green-bg:#d1fae5;--yellow:#f59e0b;--yellow-bg:#fef3c7;
+  --red:#ef4444;--red-bg:#fee2e2;--purple:#7c3aed;--purple-bg:#ede9fe;
+  --sw:220px;--th:64px;--r:12px;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.06);
+}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* ── SIDEBAR ── */
+.sidebar{position:fixed;top:0;left:0;width:var(--sw);height:100vh;background:var(--navy);display:flex;flex-direction:column;z-index:100;overflow-y:auto}
+.sb-logo{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sb-badge{display:inline-block;background:var(--blue);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.06em;margin-bottom:6px}
+.sb-title{font-size:15px;font-weight:700;color:#fff;line-height:1.3}
+.sb-sub{font-size:11px;color:rgba(255,255,255,.45);margin-top:2px}
+.sb-nav{padding:10px 10px;flex:1}
+.sb-sec{font-size:10px;font-weight:600;color:rgba(255,255,255,.3);letter-spacing:.1em;text-transform:uppercase;padding:12px 10px 5px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;color:rgba(255,255,255,.6);font-size:13px;font-weight:500;transition:all .15s;text-decoration:none;margin-bottom:2px}
+.nav-item:hover{background:rgba(255,255,255,.08);color:rgba(255,255,255,.9)}
+.nav-item.active{background:var(--blue);color:#fff}
+.nav-item svg{width:17px;height:17px;flex-shrink:0}
+.sb-foot{padding:14px 16px;border-top:1px solid rgba(255,255,255,.08)}
+.sb-user{display:flex;align-items:center;gap:10px}
+.sb-avatar{width:34px;height:34px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0}
+.sb-uname{font-size:12px;font-weight:600;color:rgba(255,255,255,.9)}
+.sb-urole{font-size:11px;color:rgba(255,255,255,.4)}
+
+/* ── MAIN ── */
+.main{margin-left:var(--sw);min-height:100vh}
+.topbar{position:sticky;top:0;height:var(--th);background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:50}
+.topbar h1{font-size:17px;font-weight:700}
+.topbar p{font-size:12px;color:var(--muted);margin-top:1px}
+.tb-right{display:flex;align-items:center;gap:10px}
+.tb-date{font-size:12px;color:var(--muted);background:var(--bg);padding:6px 13px;border-radius:20px;font-weight:500}
+.icon-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--white);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);position:relative}
+.icon-btn .dot{position:absolute;top:6px;right:6px;width:7px;height:7px;background:var(--red);border-radius:50%;border:1.5px solid #fff}
+.content{padding:24px 28px}
+
+/* ── SUMMARY CARDS ── */
+.sum-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.sum-card{background:var(--white);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);border:1px solid var(--border);display:flex;align-items:flex-start;gap:14px;transition:transform .15s}
+.sum-card:hover{transform:translateY(-2px)}
+.ci{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ci svg{width:22px;height:22px}
+.ci.blue{background:var(--blue-bg);color:var(--blue)}
+.ci.green{background:var(--green-bg);color:var(--green)}
+.ci.yellow{background:var(--yellow-bg);color:var(--yellow)}
+.ci.navy{background:#e0e7ff;color:var(--navy2)}
+.c-label{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.c-val{font-size:28px;font-weight:700;line-height:1.2;margin-top:2px}
+.c-val span{font-size:14px;font-weight:500;color:var(--muted)}
+.c-sub{font-size:11px;margin-top:4px}
+.up{color:var(--green)}.dn{color:var(--red)}.neu{color:var(--muted)}
+
+/* ── CARD ── */
+.card{background:var(--white);border-radius:var(--r);box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden}
+.ch{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.ch h2{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}
+.ch h2 svg{width:15px;height:15px;color:var(--blue)}
+.ca{display:flex;align-items:center;gap:6px}
+.tag{font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;display:inline-block}
+.tag.blue{background:var(--blue-bg);color:var(--blue)}
+.tag.green{background:var(--green-bg);color:var(--green)}
+.tag.gray{background:var(--bg);color:var(--muted)}
+.tag.red{background:var(--red-bg);color:var(--red)}
+.btn{font-size:11px;font-weight:600;padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--white);cursor:pointer;color:var(--muted);transition:all .12s;font-family:inherit}
+.btn:hover{background:var(--bg)}
+.btn.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.pri:hover{background:#2563eb}
+.cb{padding:16px 20px}
+
+/* ── TABLE ── */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{background:#f8fafc;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:#f8fafc}
+tbody td{padding:10px 12px;font-size:12px;vertical-align:middle}
+
+/* ── BADGE ── */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px}
+.bd{width:5px;height:5px;border-radius:50%}
+.badge.ok{background:var(--green-bg);color:#059669}
+.badge.no{background:var(--red-bg);color:#dc2626}
+.badge.lv{background:var(--yellow-bg);color:#d97706}
+.badge.lt{background:var(--purple-bg);color:var(--purple)}
+
+/* ── LAYOUT GRIDS ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+.g32{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:24px}
+.mb24{margin-bottom:24px}
+
+/* ── CHART ── */
+.chart-wrap{padding:14px 20px;height:210px;position:relative}
+
+/* ── PROGRESS ── */
+.pb-wrap{background:var(--border);border-radius:4px;height:5px;flex:1;overflow:hidden}
+.pb{height:100%;border-radius:4px;background:var(--blue)}
+
+/* ── SCHEDULE ── */
+.sched-wrap{padding:12px 16px;overflow-x:auto}
+.sched{width:100%;border-collapse:separate;border-spacing:3px;font-size:11px;min-width:360px}
+.sched th{background:var(--navy2);color:#fff;font-size:11px;font-weight:600;padding:7px 5px;text-align:center;border-radius:6px}
+.sched th.t{background:#f8fafc;color:var(--muted)}
+.sched td{padding:0;height:38px;vertical-align:top}
+.tc{font-size:10px;color:var(--muted);font-weight:500;text-align:right;padding:0 7px;white-space:nowrap;vertical-align:middle}
+.pc{border-radius:6px;padding:4px 7px;height:100%;display:flex;flex-direction:column;justify-content:center}
+.pc.b{background:var(--blue-bg)}
+.pc.g{background:var(--green-bg)}
+.pc.p{background:var(--purple-bg)}
+.pc.y{background:var(--yellow-bg)}
+.pc.pk{background:#fce7f3}
+.pc.empty{background:#f8fafc}
+.pc-name{font-weight:700;color:var(--text);font-size:10px}
+.pc-t{font-size:9px;color:var(--muted)}
+
+/* ── SEARCH ── */
+.sbar{display:flex;gap:8px;padding:12px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.si-wrap{flex:1;min-width:180px;position:relative}
+.si-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--muted)}
+.si{width:100%;padding:7px 10px 7px 32px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--bg);outline:none;transition:border-color .15s}
+.si:focus{border-color:var(--blue);background:#fff}
+select.sel{padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;background:var(--bg);outline:none;cursor:pointer}
+select.sel:focus{border-color:var(--blue);background:#fff}
+
+/* ── PAGINATION ── */
+.pager{display:flex;align-items:center;justify-content:space-between;padding:11px 20px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
+.pg-btns{display:flex;gap:4px}
+.pg-btn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:#fff;font-size:11px;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .12s}
+.pg-btn:hover{background:var(--bg)}
+.pg-btn.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+
+/* ── NOTICES ── */
+.nlist{}
+.ni{display:flex;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s}
+.ni:last-child{border-bottom:none}
+.ni:hover{background:#f8fafc}
+.ndot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.ndot.r{background:var(--red)}.ndot.b{background:var(--blue)}.ndot.g{background:var(--green)}
+.ntitle{font-size:12px;font-weight:600;line-height:1.4}
+.nmeta{font-size:11px;color:var(--muted);margin-top:3px;display:flex;gap:8px}
+
+/* ── MEMO ── */
+.memo{border-radius:10px;padding:12px;margin-bottom:10px}
+.memo:last-child{margin-bottom:0}
+.memo-t{font-size:12px;font-weight:600;margin-bottom:4px}
+.memo-b{font-size:11px;line-height:1.6}
+.memo-f{font-size:10px;margin-top:6px}
+.memo.y{background:#fffbeb;border:1px solid #fde68a}
+.memo.y .memo-t{color:#92400e}.memo.y .memo-b{color:#78350f}.memo.y .memo-f{color:#a16207}
+.memo.bl{background:#eff6ff;border:1px solid #bfdbfe}
+.memo.bl .memo-t{color:#1e40af}.memo.bl .memo-b{color:#1e3a8a}.memo.bl .memo-f{color:#3b82f6}
+.memo.gr{background:#f0fdf4;border:1px solid #bbf7d0}
+.memo.gr .memo-t{color:#14532d}.memo.gr .memo-b{color:#166534}.memo.gr .memo-f{color:#16a34a}
+
+/* ── AVATAR ── */
+.av{width:26px;height:26px;border-radius:50%;font-size:10px;font-weight:700;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1200px){.sum-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){
+  :root{--sw:0px}
+  .sidebar{transform:translateX(-220px)}
+  .main{margin-left:0}
+  .g2,.g32{grid-template-columns:1fr}
+  .content{padding:16px}
+}
+@media(max-width:600px){.sum-grid{grid-template-columns:1fr 1fr};.topbar{padding:0 14px}}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sb-logo">
+    <div class="sb-badge">EDU</div>
+    <div class="sb-title">늘봄학교</div>
+    <div class="sb-sub">현황관리 대시보드</div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-sec">메인</div>
+    <a href="#top" class="nav-item active">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      대시보드
+    </a>
+    <a href="#att" class="nav-item">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      출결 관리
+    </a>
+    <a href="#prg" class="nav-item">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      프로그램 관리
+    </a>
+    <a href="#stu" class="nav-item">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      학생 명단
+    </a>
+    <a href="#ntc" class="nav-item">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+      공지 / 메모
+    </a>
+    <div class="sb-sec" style="margin-top:6px">관리</div>
+    <a href="#" class="nav-item">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M12 2v2M12 20v2M2 12h2M20 12h2M5.64 18.36l1.41-1.41M17.95 6.05l1.41-1.41"/></svg>
+      설정
+    </a>
+  </nav>
+  <div class="sb-foot">
+    <div class="sb-user">
+      <div class="sb-avatar">관</div>
+      <div>
+        <div class="sb-uname">김관리자</div>
+        <div class="sb-urole">늘봄학교 담당자</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main" id="top">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div>
+      <h1>대시보드 개요</h1>
+      <p>OO초등학교 늘봄학교 운영 현황</p>
+    </div>
+    <div class="tb-right">
+      <div class="tb-date" id="today-date"></div>
+      <div class="icon-btn">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        <span class="dot"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+
+    <!-- ① 요약 카드 -->
+    <div class="sum-grid">
+      <div class="sum-card">
+        <div class="ci blue"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div>
+        <div><div class="c-label">전체 학생 수</div><div class="c-val">142 <span>명</span></div><div class="c-sub neu">1~6학년 등록</div></div>
+      </div>
+      <div class="sum-card">
+        <div class="ci green"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg></div>
+        <div><div class="c-label">오늘 출석 인원</div><div class="c-val">138 <span>명</span></div><div class="c-sub up">▲ 97.2% 출석률</div></div>
+      </div>
+      <div class="sum-card">
+        <div class="ci yellow"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
+        <div><div class="c-label">운영 프로그램</div><div class="c-val">8 <span>개</span></div><div class="c-sub neu">이번 주 운영 중</div></div>
+      </div>
+      <div class="sum-card">
+        <div class="ci navy"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+        <div><div class="c-label">담당 교사 수</div><div class="c-val">6 <span>명</span></div><div class="c-sub up">인턴 1명 포함</div></div>
+      </div>
+    </div>
+
+    <!-- ② 출결 현황 -->
+    <div id="att" class="g2">
+      <!-- 출결 테이블 -->
+      <div class="card">
+        <div class="ch">
+          <h2><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>오늘의 출결 현황</h2>
+          <div class="ca"><span class="tag blue" id="att-date"></span><button class="btn">전체보기</button></div>
+        </div>
+        <div class="tw">
+          <table>
+            <thead><tr><th>학생명</th><th>학년/반</th><th>상태</th><th>프로그램</th><th>입실</th></tr></thead>
+            <tbody>
+              <tr><td><b>김민준</b></td><td>1학년 2반</td><td><span class="badge ok"><span class="bd" style="background:#059669"></span>출석</span></td><td>수학 교실</td><td>14:02</td></tr>
+              <tr><td><b>이서연</b></td><td>2학년 1반</td><td><span class="badge ok"><span class="bd" style="background:#059669"></span>출석</span></td><td>독서 클럽</td><td>14:00</td></tr>
+              <tr><td><b>박도현</b></td><td>2학년 3반</td><td><span class="badge no"><span class="bd" style="background:#dc2626"></span>결석</span></td><td>미술 창작</td><td>—</td></tr>
+              <tr><td><b>최지우</b></td><td>3학년 1반</td><td><span class="badge ok"><span class="bd" style="background:#059669"></span>출석</span></td><td>체육 활동</td><td>13:58</td></tr>
+              <tr><td><b>정수아</b></td><td>3학년 2반</td><td><span class="badge lv"><span class="bd" style="background:#d97706"></span>조퇴</span></td><td>음악 교실</td><td>14:05</td></tr>
+              <tr><td><b>한예준</b></td><td>4학년 1반</td><td><span class="badge ok"><span class="bd" style="background:#059669"></span>출석</span></td><td>영어 회화</td><td>14:01</td></tr>
+              <tr><td><b>윤지호</b></td><td>4학년 2반</td><td><span class="badge ok"><span class="bd" style="background:#059669"></span>출석</span></td><td>수학 교실</td><td>14:03</td></tr>
+              <tr><td><b>오하늘</b></td><td>5학년 1반</td><td><span class="badge no"><span class="bd" style="background:#dc2626"></span>결석</span></td><td>체육 활동</td><td>—</td></tr>
+              <tr><td><b>강민서</b></td><td>5학년 3반</td><td><span class="badge ok"><span class="bd" style="background:#059669"></span>출석</span></td><td>미술 창작</td><td>14:00</td></tr>
+              <tr><td><b>임준혁</b></td><td>6학년 1반</td><td><span class="badge lt"><span class="bd" style="background:#7c3aed"></span>지각</span></td><td>독서 클럽</td><td>14:22</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 학년별 출석률 -->
+      <div class="card">
+        <div class="ch">
+          <h2><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>학년별 출석률</h2>
+          <span class="tag green">주간 평균</span>
+        </div>
+        <div class="chart-wrap"><canvas id="attChart"></canvas></div>
+        <div class="cb">
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <div style="display:flex;align-items:center;gap:9px;font-size:12px"><span style="color:var(--muted);width:42px">1학년</span><div class="pb-wrap"><div class="pb" style="width:98%;background:var(--green)"></div></div><span style="font-weight:600;width:32px">98%</span></div>
+            <div style="display:flex;align-items:center;gap:9px;font-size:12px"><span style="color:var(--muted);width:42px">2학년</span><div class="pb-wrap"><div class="pb" style="width:96%"></div></div><span style="font-weight:600;width:32px">96%</span></div>
+            <div style="display:flex;align-items:center;gap:9px;font-size:12px"><span style="color:var(--muted);width:42px">3학년</span><div class="pb-wrap"><div class="pb" style="width:97%"></div></div><span style="font-weight:600;width:32px">97%</span></div>
+            <div style="display:flex;align-items:center;gap:9px;font-size:12px"><span style="color:var(--muted);width:42px">4학년</span><div class="pb-wrap"><div class="pb" style="width:99%;background:var(--green)"></div></div><span style="font-weight:600;width:32px">99%</span></div>
+            <div style="display:flex;align-items:center;gap:9px;font-size:12px"><span style="color:var(--muted);width:42px">5학년</span><div class="pb-wrap"><div class="pb" style="width:94%;background:var(--yellow)"></div></div><span style="font-weight:600;width:32px">94%</span></div>
+            <div style="display:flex;align-items:center;gap:9px;font-size:12px"><span style="color:var(--muted);width:42px">6학년</span><div class="pb-wrap"><div class="pb" style="width:97%"></div></div><span style="font-weight:600;width:32px">97%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ③ 프로그램 현황 -->
+    <div id="prg" class="g32">
+      <!-- 프로그램 목록 -->
+      <div class="card">
+        <div class="ch">
+          <h2><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>운영 프로그램 현황</h2>
+          <button class="btn pri">+ 프로그램 추가</button>
+        </div>
+        <div class="tw">
+          <table>
+            <thead><tr><th>프로그램명</th><th>운영 시간</th><th>담당 교사</th><th>수강/정원</th><th>상태</th></tr></thead>
+            <tbody>
+              <tr><td><b>수학 교실</b></td><td>월·수·금 14:00</td><td>김수진</td><td>18 / 20명</td><td><span class="badge ok">운영중</span></td></tr>
+              <tr><td><b>독서 클럽</b></td><td>화·목 14:00</td><td>이민호</td><td>12 / 15명</td><td><span class="badge ok">운영중</span></td></tr>
+              <tr><td><b>미술 창작</b></td><td>월·화 15:00</td><td>박예진</td><td>15 / 15명</td><td><span class="badge lv">정원 마감</span></td></tr>
+              <tr><td><b>체육 활동</b></td><td>수·목·금 15:00</td><td>최강민</td><td>20 / 25명</td><td><span class="badge ok">운영중</span></td></tr>
+              <tr><td><b>음악 교실</b></td><td>화·목 15:30</td><td>정하은</td><td>10 / 12명</td><td><span class="badge ok">운영중</span></td></tr>
+              <tr><td><b>영어 회화</b></td><td>월·수 14:30</td><td>한지수</td><td>14 / 20명</td><td><span class="badge ok">운영중</span></td></tr>
+              <tr><td><b>과학 탐구</b></td><td>금 14:00</td><td>임재원</td><td>8 / 15명</td><td><span class="badge ok">운영중</span></td></tr>
+              <tr><td><b>코딩 교육</b></td><td>수 15:30</td><td>김수진</td><td>11 / 15명</td><td><span class="badge ok">운영중</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 요일별 시간표 -->
+      <div class="card">
+        <div class="ch">
+          <h2><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>요일별 시간표</h2>
+          <span class="tag gray">5월 3주차</span>
+        </div>
+        <div class="sched-wrap">
+          <table class="sched">
+            <thead>
+              <tr><th class="t">시간</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="tc">14:00</td>
+                <td><div class="pc b"><div class="pc-name">수학</div><div class="pc-t">김수진</div></div></td>
+                <td><div class="pc g"><div class="pc-name">독서</div><div class="pc-t">이민호</div></div></td>
+                <td><div class="pc b"><div class="pc-name">수학</div><div class="pc-t">김수진</div></div></td>
+                <td><div class="pc g"><div class="pc-name">독서</div><div class="pc-t">이민호</div></div></td>
+                <td><div class="pc y"><div class="pc-name">과학</div><div class="pc-t">임재원</div></div></td>
+              </tr>
+              <tr>
+                <td class="tc">14:30</td>
+                <td><div class="pc pk"><div class="pc-name">영어</div><div class="pc-t">한지수</div></div></td>
+                <td><div class="pc empty"></div></td>
+                <td><div class="pc pk"><div class="pc-name">영어</div><div class="pc-t">한지수</div></div></td>
+                <td><div class="pc empty"></div></td>
+                <td><div class="pc b"><div class="pc-name">수학</div><div class="pc-t">김수진</div></div></td>
+              </tr>
+              <tr>
+                <td class="tc">15:00</td>
+                <td><div class="pc p"><div class="pc-name">미술</div><div class="pc-t">박예진</div></div></td>
+                <td><div class="pc p"><div class="pc-name">미술</div><div class="pc-t">박예진</div></div></td>
+                <td><div class="pc y"><div class="pc-name">체육</div><div class="pc-t">최강민</div></div></td>
+                <td><div class="pc y"><div class="pc-name">체육</div><div class="pc-t">최강민</div></div></td>
+                <td><div class="pc y"><div class="pc-name">체육</div><div class="pc-t">최강민</div></div></td>
+              </tr>
+              <tr>
+                <td class="tc">15:30</td>
+                <td><div class="pc empty"></div></td>
+                <td><div class="pc g"><div class="pc-name">음악</div><div class="pc-t">정하은</div></div></td>
+                <td><div class="pc b"><div class="pc-name">코딩</div><div class="pc-t">김수진</div></div></td>
+                <td><div class="pc g"><div class="pc-name">음악</div><div class="pc-t">정하은</div></div></td>
+                <td><div class="pc empty"></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ④ 학생 명단 -->
+    <div id="stu" class="card mb24">
+      <div class="ch">
+        <h2><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>학생 명단 관리</h2>
+        <div class="ca"><span class="tag gray" id="stu-cnt">총 15명</span><button class="btn pri">+ 학생 추가</button></div>
+      </div>
+      <div class="sbar">
+        <div class="si-wrap">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="si" id="stu-q" type="text" placeholder="이름 또는 반 검색...">
+        </div>
+        <select class="sel" id="stu-g">
+          <option value="">전체 학년</option>
+          <option value="1">1학년</option><option value="2">2학년</option>
+          <option value="3">3학년</option><option value="4">4학년</option>
+          <option value="5">5학년</option><option value="6">6학년</option>
+        </select>
+        <select class="sel" id="stu-p">
+          <option value="">전체 프로그램</option>
+          <option value="수학">수학 교실</option><option value="독서">독서 클럽</option>
+          <option value="미술">미술 창작</option><option value="체육">체육 활동</option>
+          <option value="음악">음악 교실</option><option value="영어">영어 회화</option>
+        </select>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>No.</th><th>학생명</th><th>학년/반</th><th>참여 프로그램</th><th>오늘 출결</th><th>보호자 연락처</th><th>비고</th></tr></thead>
+          <tbody id="stu-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span id="stu-info">1–10 / 15명</span>
+        <div class="pg-btns">
+          <button class="pg-btn">‹</button>
+          <button class="pg-btn active">1</button>
+          <button class="pg-btn">2</button>
+          <button class="pg-btn">›</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⑤ 공지 / 메모 -->
+    <div id="ntc" class="g2">
+      <!-- 공지사항 -->
+      <div class="card">
+        <div class="ch">
+          <h2><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>공지사항</h2>
+          <button class="btn pri">+ 공지 작성</button>
+        </div>
+        <div class="nlist">
+          <div class="ni"><div class="ndot r"></div><div><div class="ntitle">2026년 1학기 늘봄학교 학부모 설명회 안내</div><div class="nmeta"><span>김관리자</span><span>2026.05.19</span><span class="tag red" style="font-size:10px;padding:1px 6px">중요</span></div></div></div>
+          <div class="ni"><div class="ndot b"></div><div><div class="ntitle">5월 21일 어린이날 대체 휴일 프로그램 운영 안내</div><div class="nmeta"><span>이민호</span><span>2026.05.18</span></div></div></div>
+          <div class="ni"><div class="ndot g"></div><div><div class="ntitle">미술 창작 프로그램 재료비 납부 안내</div><div class="nmeta"><span>박예진</span><span>2026.05.15</span></div></div></div>
+          <div class="ni"><div class="ndot b"></div><div><div class="ntitle">6월 프로그램 신청 일정 공지 (6/1 ~ 6/7)</div><div class="nmeta"><span>김관리자</span><span>2026.05.12</span></div></div></div>
+          <div class="ni"><div class="ndot g"></div><div><div class="ntitle">2학기 늘봄학교 강사 채용 공고</div><div class="nmeta"><span>김관리자</span><span>2026.05.10</span></div></div></div>
+        </div>
+      </div>
+
+      <!-- 팀 메모 -->
+      <div class="card">
+        <div class="ch">
+          <h2><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>팀 메모</h2>
+          <button class="btn">+ 메모 추가</button>
+        </div>
+        <div class="cb">
+          <div class="memo y"><div class="memo-t">박도현 학생 출결 이슈</div><div class="memo-b">이번 주 화, 수 결석. 보호자와 통화 필요. 담임 선생님과 협의 예정.</div><div class="memo-f">이민호 · 05.20</div></div>
+          <div class="memo bl"><div class="memo-t">코딩 교육 기자재 신청</div><div class="memo-b">태블릿 5대 추가 요청 — 행정실 제출 완료. 도착 예정 5/27.</div><div class="memo-f">김수진 · 05.19</div></div>
+          <div class="memo gr"><div class="memo-t">6월 현장학습 사전 동의서</div><div class="memo-b">과학 탐구반 계획서 작성 완료. 5/22까지 교장 결재 필요.</div><div class="memo-f">임재원 · 05.18</div></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// 날짜
+const days=['일','월','화','수','목','금','토'];
+const now=new Date();
+document.getElementById('today-date').textContent=`${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 (${days[now.getDay()]})`;
+document.getElementById('att-date').textContent=`${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} 기준`;
+
+// 출석률 차트
+new Chart(document.getElementById('attChart'),{
+  type:'bar',
+  data:{
+    labels:['1학년','2학년','3학년','4학년','5학년','6학년'],
+    datasets:[{
+      label:'출석률(%)',
+      data:[98,96,97,99,94,97],
+      backgroundColor:['rgba(16,185,129,.8)','rgba(59,130,246,.8)','rgba(59,130,246,.8)','rgba(16,185,129,.8)','rgba(245,158,11,.8)','rgba(59,130,246,.8)'],
+      borderRadius:6,borderSkipped:false
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw}% 출석`}}},
+    scales:{
+      y:{min:88,max:100,ticks:{callback:v=>v+'%',font:{size:10},color:'#94a3b8'},grid:{color:'rgba(0,0,0,.05)'}},
+      x:{ticks:{font:{size:10},color:'#94a3b8'},grid:{display:false}}
+    }
+  }
+});
+
+// 학생 데이터
+const STU=[
+  {no:1,name:'김민준',g:'1',c:'2',prog:'수학 교실, 독서 클럽',st:'출석',tel:'010-1234-5678',note:''},
+  {no:2,name:'이서연',g:'1',c:'1',prog:'독서 클럽',st:'출석',tel:'010-2345-6789',note:''},
+  {no:3,name:'박도현',g:'2',c:'3',prog:'미술 창작',st:'결석',tel:'010-3456-7890',note:'보호자 연락 필요'},
+  {no:4,name:'최지우',g:'2',c:'2',prog:'체육 활동, 수학 교실',st:'출석',tel:'010-4567-8901',note:''},
+  {no:5,name:'정수아',g:'3',c:'1',prog:'음악 교실',st:'조퇴',tel:'010-5678-9012',note:''},
+  {no:6,name:'한예준',g:'3',c:'2',prog:'영어 회화',st:'출석',tel:'010-6789-0123',note:''},
+  {no:7,name:'윤지호',g:'4',c:'1',prog:'수학 교실, 코딩 교육',st:'출석',tel:'010-7890-1234',note:''},
+  {no:8,name:'오하늘',g:'4',c:'3',prog:'체육 활동',st:'결석',tel:'010-8901-2345',note:'병결'},
+  {no:9,name:'강민서',g:'5',c:'1',prog:'미술 창작, 체육 활동',st:'출석',tel:'010-9012-3456',note:''},
+  {no:10,name:'임준혁',g:'5',c:'2',prog:'독서 클럽',st:'지각',tel:'010-0123-4567',note:''},
+  {no:11,name:'신다은',g:'5',c:'3',prog:'영어 회화, 음악 교실',st:'출석',tel:'010-1122-3344',note:''},
+  {no:12,name:'조현우',g:'6',c:'1',prog:'과학 탐구',st:'출석',tel:'010-2233-4455',note:''},
+  {no:13,name:'황지민',g:'6',c:'2',prog:'수학 교실, 독서 클럽',st:'출석',tel:'010-3344-5566',note:''},
+  {no:14,name:'문소희',g:'1',c:'3',prog:'미술 창작',st:'출석',tel:'010-4455-6677',note:''},
+  {no:15,name:'류태양',g:'2',c:'1',prog:'체육 활동',st:'출석',tel:'010-5566-7788',note:''},
+];
+const AVCLR=['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4'];
+const BADGE={출석:'ok',결석:'no',조퇴:'lv',지각:'lt'};
+const BDOT={출석:'#059669',결석:'#dc2626',조퇴:'#d97706',지각:'#7c3aed'};
+
+function renderStu(list){
+  document.getElementById('stu-tbody').innerHTML=list.map((s,i)=>`
+    <tr>
+      <td style="color:var(--muted)">${s.no}</td>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="background:${AVCLR[i%6]}">${s.name[0]}</div><b>${s.name}</b></div></td>
+      <td>${s.g}학년 ${s.c}반</td>
+      <td style="color:var(--muted)">${s.prog}</td>
+      <td><span class="badge ${BADGE[s.st]}"><span class="bd" style="background:${BDOT[s.st]}"></span>${s.st}</span></td>
+      <td style="color:var(--muted)">${s.tel}</td>
+      <td style="color:var(--muted);font-size:11px">${s.note||'—'}</td>
+    </tr>`).join('');
+  document.getElementById('stu-cnt').textContent=`총 ${list.length}명`;
+  document.getElementById('stu-info').textContent=`1–${Math.min(list.length,10)} / ${list.length}명`;
+}
+renderStu(STU);
+
+function filterStu(){
+  const q=document.getElementById('stu-q').value.toLowerCase();
+  const g=document.getElementById('stu-g').value;
+  const p=document.getElementById('stu-p').value;
+  renderStu(STU.filter(s=>
+    (!q||s.name.includes(q)||s.c.includes(q))&&
+    (!g||s.g===g)&&
+    (!p||s.prog.includes(p))
+  ));
+}
+document.getElementById('stu-q').addEventListener('input',filterStu);
+document.getElementById('stu-g').addEventListener('change',filterStu);
+document.getElementById('stu-p').addEventListener('change',filterStu);
+
+// 사이드바 활성 상태
+document.querySelectorAll('.nav-item').forEach(el=>{
+  el.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    el.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>
