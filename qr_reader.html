@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PC 캡처 QR코드 리더기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- QR 코드 인식 라이브러리 (jsQR) -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; }
+        .drag-active { background-color: #eef2ff; border-color: #6366f1; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4 text-slate-800">
+
+    <div class="bg-white max-w-2xl w-full rounded-2xl shadow-xl overflow-hidden">
+        <!-- 헤더 -->
+        <div class="bg-indigo-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold mb-2 flex items-center justify-center gap-2">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm14 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"></path></svg>
+                PC 화면 QR코드 리더기
+            </h1>
+            <p class="text-indigo-100 text-sm">스마트폰 없이 PC 화면의 QR 코드를 바로 읽어냅니다.</p>
+        </div>
+
+        <div class="p-8">
+            <!-- 사용 방법 안내 -->
+            <div class="flex items-center gap-4 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold text-xl flex-shrink-0">1</div>
+                <p class="text-sm">줌(Zoom) 회의나 웹페이지의 <strong>QR 코드를 화면 캡처</strong>합니다.<br> <span class="text-slate-500 text-xs">(단축키: Windows <kbd class="bg-gray-200 px-1 rounded">Win+Shift+S</kbd> / Mac <kbd class="bg-gray-200 px-1 rounded">Cmd+Shift+4</kbd>)</span></p>
+            </div>
+            <div class="flex items-center gap-4 mb-8 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold text-xl flex-shrink-0">2</div>
+                <p class="text-sm">이 화면을 한 번 클릭한 후 <strong>붙여넣기(<kbd class="bg-gray-200 px-1 rounded text-xs">Ctrl + V</kbd>)</strong> 하세요.<br><span class="text-slate-500 text-xs">※ 이미지 파일을 아래 박스에 드래그&드롭 하셔도 됩니다.</span></p>
+            </div>
+
+            <!-- 드롭 및 붙여넣기 영역 -->
+            <div id="drop-zone" class="border-4 border-dashed border-slate-300 rounded-2xl h-64 flex flex-col items-center justify-center text-slate-400 transition-colors cursor-pointer hover:bg-slate-50 relative overflow-hidden group">
+                <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" accept="image/*">
+                
+                <div id="placeholder-content" class="text-center pointer-events-none">
+                    <svg class="w-16 h-16 mx-auto mb-4 text-slate-300 group-hover:text-indigo-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    <p class="text-lg font-bold text-slate-600">여기에 이미지 붙여넣기 (Ctrl+V)</p>
+                    <p class="text-sm mt-1">또는 클릭해서 파일 선택</p>
+                </div>
+
+                <!-- 캡처 이미지 미리보기 -->
+                <img id="image-preview" class="absolute inset-0 w-full h-full object-contain bg-slate-100 hidden p-2 z-0" src="" alt="QR Preview">
+            </div>
+
+            <!-- 숨겨진 캔버스 (이미지 데이터 처리용) -->
+            <canvas id="qr-canvas" class="hidden"></canvas>
+
+            <!-- 결과 출력 영역 -->
+            <div id="result-container" class="mt-8 hidden">
+                <h3 class="text-sm font-bold text-slate-500 mb-2 uppercase tracking-wide">인식 결과</h3>
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-5 flex flex-col items-center text-center">
+                    <p id="result-text" class="text-lg font-medium text-slate-800 break-all mb-4">https://example.com</p>
+                    
+                    <!-- 링크 이동 버튼 -->
+                    <a id="link-btn" href="#" target="_blank" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-full shadow-lg shadow-indigo-200 transition-all transform hover:scale-105 flex items-center gap-2">
+                        <span>웹페이지 접속하기</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </a>
+
+                    <!-- 링크가 아닌 텍스트일 때 복사 버튼 -->
+                    <button id="copy-btn" class="hidden bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-all flex items-center gap-2">
+                        <span>텍스트 복사하기</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 에러 메시지 영역 -->
+            <div id="error-container" class="mt-6 hidden bg-red-50 border border-red-200 text-red-600 p-4 rounded-xl flex items-center gap-3">
+                <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <p id="error-text" class="text-sm font-medium">QR 코드를 인식할 수 없습니다. 더 선명한 이미지로 다시 시도해주세요.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const imagePreview = document.getElementById('image-preview');
+        const placeholderContent = document.getElementById('placeholder-content');
+        const canvas = document.getElementById('qr-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const resultContainer = document.getElementById('result-container');
+        const resultText = document.getElementById('result-text');
+        const linkBtn = document.getElementById('link-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        const errorContainer = document.getElementById('error-container');
+
+        // --- 1. 붙여넣기 (Ctrl+V) 이벤트 리스너 ---
+        window.addEventListener('paste', (e) => {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            let imageFound = false;
+
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    const blob = items[i].getAsFile();
+                    processImageFile(blob);
+                    imageFound = true;
+                    break;
+                }
+            }
+
+            if (!imageFound) {
+                showError("클립보드에 이미지가 없습니다. 화면을 먼저 캡처(Win+Shift+S) 해주세요.");
+            }
+        });
+
+        // --- 2. 드래그 앤 드롭 및 클릭 업로드 이벤트 ---
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-active');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-active');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-active');
+            
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                processImageFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                processImageFile(e.target.files[0]);
+            }
+        });
+
+        // --- 3. 이미지 파일 처리 및 QR 인식 로직 ---
+        function processImageFile(file) {
+            // UI 초기화
+            errorContainer.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    // 미리보기 화면 갱신
+                    placeholderContent.classList.add('hidden');
+                    imagePreview.src = img.src;
+                    imagePreview.classList.remove('hidden');
+
+                    // 캔버스에 이미지 그리고 데이터 추출
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    
+                    // jsQR 라이브러리로 디코딩 시도
+                    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                        inversionAttempts: "dontInvert", // 색상 반전 시도 안함 (속도 향상)
+                    });
+
+                    if (code) {
+                        showSuccess(code.data);
+                    } else {
+                        showError("이미지에서 QR 코드를 찾을 수 없습니다. 초점이 맞지 않거나 훼손되었을 수 있습니다.");
+                    }
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- 4. 결과 출력 로직 ---
+        function showSuccess(data) {
+            resultText.textContent = data;
+            resultContainer.classList.remove('hidden');
+
+            // 데이터가 URL인지 확인
+            if (isValidUrl(data)) {
+                linkBtn.href = data;
+                linkBtn.classList.remove('hidden');
+                copyBtn.classList.add('hidden');
+            } else {
+                // 단순 텍스트인 경우 복사 버튼 표시
+                linkBtn.classList.add('hidden');
+                copyBtn.classList.remove('hidden');
+            }
+        }
+
+        function showError(message) {
+            document.getElementById('error-text').textContent = message;
+            errorContainer.classList.remove('hidden');
+        }
+
+        // URL 유효성 검사 함수
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;  
+            }
+        }
+
+        // 텍스트 복사 버튼 기능
+        copyBtn.addEventListener('click', () => {
+            const textToCopy = resultText.textContent;
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                const originalText = copyBtn.innerHTML;
+                copyBtn.innerHTML = '<span>복사 완료!</span><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+                copyBtn.classList.replace('bg-slate-800', 'bg-green-600');
+                
+                setTimeout(() => {
+                    copyBtn.innerHTML = originalText;
+                    copyBtn.classList.replace('bg-green-600', 'bg-slate-800');
+                }, 2000);
+            });
+        });
+
+    </script>
+</body>
+</html>
